@@ -29,3 +29,7 @@ exports.SHELL_OPCODE = {
 exports.SKIN_API_BASE = 'https://cobblemon-frontier.fr/cobblemon-launcher/api'
 // Serveur dont le compte (AuthMe) est utilisé par la connexion du launcher. build-launcher-test.sh le remplace par 'test'.
 exports.SERVEUR_COMPTE = 'prod'
+
+// Fiche du passage au launcher Rust (0.4.5) : publiée par launcher/LauncherRust/publier.sh. Tant qu'elle n'existe pas,
+// ce launcher reste en place (build-launcher-test.sh la remplace par celle de TEST).
+exports.MIGRATION_RUST = 'https://cobblemon-frontier.fr/cobblemon-launcher/launcher-rust/migration.json'

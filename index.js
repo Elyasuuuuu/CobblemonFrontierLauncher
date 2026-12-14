@@ -93,6 +93,21 @@ ipcMain.on('autoUpdateAction', (event, arg, data) => {
             break
     }
 })
+// Passage au launcher Rust (0.4.5) : téléchargement vérifié, puis bascule quand le preload la demande (au repos).
+const MigrationRust = require('./app/assets/js/migrationrust')
+ipcMain.handle('cobblemon:migration-preparer', async () => {
+    try {
+        return await MigrationRust.preparer()
+    } catch (err) {
+        console.error('Passage au launcher Rust :', err)
+        return null
+    }
+})
+ipcMain.handle('cobblemon:migration-basculer', async () => {
+    await MigrationRust.basculer()
+    return true
+})
+
 // Redirect distribution index event from preloader to renderer.
 ipcMain.on('distributionIndexDone', (event, res) => {
     event.sender.send('distributionIndexDone', res)

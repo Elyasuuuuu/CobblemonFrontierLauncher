@@ -262,6 +262,9 @@ const DECOMPTE_S = 5
 // l'état par « checking » puis « downloading ».
 let versionPrete = null
 let minuterieInstallation = null
+// Passage au launcher Rust (0.4.5) : version du nouveau launcher, téléchargé et vérifié par le processus principal
+// (app/assets/js/migrationrust.js). Il prend la place d'une mise à jour d'Electron : même attente du repos, même décompte.
+let migrationRust = null
 
 /** Un champ de saisie a le focus : le joueur tape peut-être son mot de passe ou un pseudo (0.4.4). */
 function saisieEnCours() {
@@ -307,7 +310,17 @@ function installerQuandCalme() {
             clearInterval(minuterieInstallation)
             // Remis à zéro : si l'installation échoue, le prochain « update-downloaded » (vérification suivante) relance.
             minuterieInstallation = null
-            ipcRenderer.send('autoUpdateAction', 'installUpdateNow')
+            if (migrationRust != null) {
+                ipcRenderer.invoke('cobblemon:migration-basculer').catch((err) => {
+                    // Pas de nouvel essai avant le prochain démarrage : ce launcher continue de marcher.
+                    console.error('Passage au launcher Rust :', err)
+                    migrationRust = null
+                    versionPrete = null
+                    publierMiseAJour({ state: 'error' })
+                })
+            } else {
+                ipcRenderer.send('autoUpdateAction', 'installUpdateNow')
+            }
             return
         }
         publierMiseAJour({ state: 'installing', version: versionPrete, secondes: reste })
@@ -315,7 +328,21 @@ function installerQuandCalme() {
     }, 1000)
 }
 
+async function chercherMigrationRust() {
+    if (migrationRust != null) return
+    const version = await ipcRenderer.invoke('cobblemon:migration-preparer').catch(() => null)
+    if (version == null) return
+    migrationRust = version
+    versionPrete = version
+    if (updateStatus?.state !== 'installing') publierMiseAJour({ state: 'ready', version })
+    installerQuandCalme()
+}
+setTimeout(chercherMigrationRust, 3000)
+setInterval(chercherMigrationRust, 30 * 60 * 1000)
+
 ipcRenderer.on('autoUpdateNotification', (_event, arg, info) => {
+    // Le passage au launcher Rust remplace toute mise à jour d'Electron.
+    if (migrationRust != null) return
     if (arg === 'update-downloaded') {
         versionPrete = info?.version ?? ''
         if (updateStatus?.state !== 'installing') publierMiseAJour({ state: 'ready', version: versionPrete })
